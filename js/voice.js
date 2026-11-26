@@ -67,6 +67,16 @@ export function preload(texts, opts = {}) {
   for (const t of texts) fetchClip(t, opts.caller ? (eng === 'ilyas' ? 'stas' : 'ilyas') : eng, store.settings.rate).catch(() => {});
 }
 
+// Понятное объяснение, почему микрофон не работает (особенно на iPhone)
+export function micErrorText(code) {
+  if (!SR || code === 'unsupported') return isIOS ? 'Распознавание речи работает только в Safari. Откройте ссылку в Safari.' : 'Этот браузер не распознаёт речь. Откройте в Safari или Chrome.';
+  if (code === 'service-not-allowed') return isIOS ? 'Включите диктовку: Настройки → Основные → Клавиатура → «Включить диктовку». И Siri и диктовка → разрешить.' : 'Распознавание речи выключено в системе. Включите диктовку в настройках.';
+  if (code === 'not-allowed' || code === 'audio-capture') return isIOS ? 'Нет доступа к микрофону. Настройки → Safari → Микрофон → «Разрешить». Потом обновите страницу.' : 'Нет доступа к микрофону. Разрешите микрофон для этого сайта в настройках браузера.';
+  if (code === 'network') return 'Распознавание речи требует интернет. Проверьте связь.';
+  if (code === 'start-failed') return 'Микрофон не включился. Нажмите на кнопку микрофона ещё раз.';
+  return 'Микрофон не сработал (' + code + '). Можно ответить текстом.';
+}
+
 export const voice = {
   canListen: !!SR,
   canSpeak: 'speechSynthesis' in window,
@@ -144,8 +154,11 @@ export const voice = {
       };
       const wrapUp = () => {
         this._rec = null; this._end = null;
-        const segments = all();
+        let segments = all();
         if (interim.trim()) segments.push([interim.trim()]); // хвост, который не успел стать финальным
+        // iPhone иногда присылает фразу повторно, каждый раз длиннее — оставляем только полную
+        const nrm = x => x.toLowerCase().replace(/[^а-яёa-z0-9 ]/g, '').trim();
+        segments = segments.filter((seg, i) => !segments.slice(i + 1).some(n => nrm(n[0]).startsWith(nrm(seg[0])) && nrm(seg[0])));
         // убираем команду «готово» из ответа
         if (segments.length) {
           const last = segments[segments.length - 1];
@@ -178,7 +191,8 @@ export const voice = {
           if (STOP.test(text())) end();
         };
         rec.onerror = e => {
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { err = e.error; finished = true; }
+          if (['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(e.error)) { err = e.error; finished = true; }
+          else if (e.error === 'network') err = 'network';
         };
         rec.onend = () => {
           done.push(...finals.filter(Boolean));
@@ -190,7 +204,7 @@ export const voice = {
         };
         rec.start();
       };
-      try { startRec(); } catch (e) { resolve({ text: '', segments: [], error: 'start-failed' }); }
+      try { startRec(); } catch (e) { this._end = null; resolve({ text: '', segments: [], empty: true, error: 'start-failed' }); }
     });
   },
   // Отправить ответ сейчас (то, что сказано, засчитывается)

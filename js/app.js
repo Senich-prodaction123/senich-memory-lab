@@ -1,5 +1,5 @@
 import { store, LEVELS } from './store.js';
-import { voice, sound } from './voice.js';
+import { voice, sound, isIOS, micErrorText } from './voice.js';
 import { Snowball, SNOW_TARGETS } from './snowball.js';
 import { WordChain, CHAIN_TARGETS } from './chain.js';
 import { ReverseDictation, REVERSE_TARGETS, REVERSE_MODES } from './reverse.js';
@@ -350,7 +350,8 @@ const screens = {
           <select data-k="answerSec">${[[20, '20 секунд'], [30, '30 секунд'], [45, '45 секунд'], [0, 'Без таймера']].map(([v, t]) => `<option value="${v}" ${st.answerSec === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         </div>
         <label class="switch field"><input type="checkbox" data-k="autoMic" ${st.autoMic ? 'checked' : ''}> Микрофон включается сам, когда тренер замолчал</label>
-        <button class="btn ghost small" data-test>Послушать голос</button>
+        <div class="row"><button class="btn ghost small" data-test>Послушать голос</button><button class="btn ghost small" data-mic>Проверить микрофон</button></div>
+        <p class="note" data-r="mic" hidden></p>
       </div>
       <p class="note">В «Телефонном разговоре» звонящий говорит вторым голосом: если тренер — Сенич Ильяс, звонит Станислав, и наоборот.</p>
       <p class="note">Живые голоса — ElevenLabs. Каждая фраза озвучивается один раз и сохраняется на Mac, повторы не тратят знаки. Если интернета нет — приложение само говорит встроенным голосом.</p>
@@ -369,6 +370,21 @@ const screens = {
       app.querySelector('[data-sys]').hidden = b.dataset.v !== 'system';
     });
     app.querySelector('[data-test]').onclick = () => { sound.unlock(); voice.speak('Здравствуйте! Я ваш тренер памяти. Начнём?'); };
+    // проверка микрофона: нажали — говорите 6 секунд — видно, что распознано, или почему не работает
+    app.querySelector('[data-mic]').onclick = async () => {
+      const out = app.querySelector('[data-r="mic"]'); out.hidden = false;
+      const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+      if (!voice.canListen) { out.textContent = micErrorText('unsupported') + (standalone ? ' Сейчас приложение открыто с иконки — попробуйте ту же ссылку в Safari.' : ''); return; }
+      sound.unlock(); voice.stopSpeaking();
+      out.textContent = 'Говорите… (6 секунд)';
+      const t = setTimeout(() => voice.stopListening(), 6000);
+      const r = await voice.listen({ onInterim: txt => { out.textContent = 'Слышу: ' + txt; } });
+      clearTimeout(t);
+      if (r.error && r.empty) out.textContent = micErrorText(r.error);
+      else if (r.empty) out.textContent = 'Ничего не услышал. Говорите громче или ближе к телефону и попробуйте ещё раз.';
+      else out.textContent = 'Микрофон работает. Распознано: «' + r.text + '»';
+      out.textContent += ` [${isIOS ? 'iPhone' : 'компьютер'}${standalone ? ', с иконки' : ''}]`;
+    };
     voice.cloudStatus().then(s => {
       const el = app.querySelector('[data-r="cloud"]'); if (!el) return;
       el.textContent = s.ok ? `ElevenLabs подключён. В этом месяце потрачено ${s.used.toLocaleString('ru-RU')} из ${s.limit.toLocaleString('ru-RU')} знаков.${s.cached != null ? ` Сохранено фраз: ${s.cached}.` : ''}`

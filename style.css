@@ -33,7 +33,7 @@ input, select, textarea { font: inherit; color: inherit; }
 
 #app { max-width: 1080px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 40px); }
 
-.screen { animation: enter .55s var(--ease) both; }
+.screen { animation: enter .55s var(--ease) backwards; }
 @keyframes enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 /* ---------- типографика ---------- */
@@ -250,3 +250,31 @@ h2.display { font-size: clamp(44px, 8vw, 76px); }
 .skill .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--acc2), var(--acc)); border-radius: 99px; transition: width .8s var(--ease); }
 .skill b { font-family: "Avenir Next Condensed", "AvenirNextCondensed-Bold", "Arial Narrow", "Roboto Condensed", Impact, sans-serif; font-weight: 500; font-size: 20px; text-align: right; }
 @media (max-width: 560px) { .skill { grid-template-columns: 120px 1fr 34px; font-size: 13px; } }
+
+/* ---------- телефон: кнопки внизу экрана, всегда под пальцем ---------- */
+.dock { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.dock .send { order: -1; }
+@media (max-width: 600px), (max-height: 760px) and (pointer: coarse) {
+  .play { gap: 10px; padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+  .topbar { margin-bottom: 14px; }
+  .hud { gap: 6px; }
+  .hud .chip { padding: 5px 10px; font-size: 12px; }
+  .stage { width: min(210px, 52vw); margin: 0; }
+  .stage .state { font-size: 14px; }
+  .stage .secs { font-size: 24px; }
+  .caption { min-height: 40px; font-size: 17px; }
+  .caption .spoken { font-size: 21px; }
+  .caption .spoken.item { font-size: 30px; }
+  .interim { font-size: 13px; min-height: 18px; }
+  .dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; gap: 8px;
+    padding: 18px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, rgba(11,13,14,0), rgba(11,13,14,.94) 22%, #0b0d0e);
+  }
+  .dock .send { width: 100%; max-width: 420px; height: 56px; min-width: 0; }
+  .controls { gap: 22px; margin-top: 0; }
+  .mic { width: 74px; height: 74px; }
+  .round { width: 50px; height: 50px; }
+  .ctl-labels { margin-top: 2px !important; }
+  .typed.show { position: fixed; left: 12px; right: 12px; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 21; width: auto; background: var(--bg); padding: 8px; border-radius: 16px; border: 1px solid var(--line); }
+}

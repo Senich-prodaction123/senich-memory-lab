@@ -1,7 +1,7 @@
 // Общий блок голосового упражнения: шар тренера, микрофон, таймер ответа, кнопка «Отправить»,
 // повтор задания, ответ текстом, учёт ошибок и сохранение результата.
 // Конкретное упражнение наследует VoiceGame и описывает только свои задания и проверку.
-import { voice, Wave, sound } from './voice.js';
+import { voice, Wave, sound, isIOS, micErrorText } from './voice.js';
 import { tokens, align, isFunc } from './match.js';
 import { store, LEVELS } from './store.js';
 
@@ -71,15 +71,15 @@ export class VoiceGame {
         <div class="legend" data-r="legend" hidden>
           <span class="l-ok">верно</span><span class="l-miss">пропущено</span><span class="l-moved">не на своём месте</span><span class="l-extra">лишнее</span>
         </div>
-        <div>
+        <div class="dock">
           <div class="controls">
             <button class="round" data-a="repeat" title="Послушать задание ещё раз">${ICON.repeat}</button>
             <button class="mic" data-r="mic" title="Микрофон">${ICON.mic}<span class="rec"></span></button>
             <button class="round" data-a="type" title="Ответить текстом">${ICON.keys}</button>
           </div>
           <div class="ctl-labels" style="margin-top:8px"><span>Повтор</span><span data-r="miclabel">Микрофон</span><span>Текстом</span></div>
+          <button class="btn primary send" data-r="send" hidden>Отправить ответ</button>
         </div>
-        <button class="btn primary send" data-r="send" hidden>Отправить ответ</button>
         <form class="typed" data-r="typed"><input data-r="typedInput" placeholder="${this.typedPlaceholder}" autocomplete="off"><button class="btn primary small">Ответить</button></form>
         ${voice.canListen ? '' : '<div class="warnbox">Этот браузер не умеет распознавать речь. Откройте приложение в Safari или Chrome. Пока можно отвечать текстом.</div>'}
       </div>
@@ -179,8 +179,9 @@ export class VoiceGame {
     return new Promise(res => {
       this._answer = res;
       this.startTimer();
-      if (store.settings.autoMic && voice.canListen) this.startListening();
-      else this.setState('waiting');
+      // на iPhone распознавание можно включить только нажатием пальца
+      if (store.settings.autoMic && voice.canListen && !isIOS) this.startListening();
+      else { this.setState('waiting'); if (voice.canListen) this.el.interim.textContent = 'Нажмите на микрофон внизу и говорите.'; }
     });
   }
   giveAnswer(a) {
@@ -204,6 +205,12 @@ export class VoiceGame {
     this.listening = false;
     if (!this.alive) return;
     if (r.aborted === 'repeat' || r.aborted === 'typed') return;
+    if (r.error && r.empty) {
+      this.setState('waiting');
+      this.caption(micErrorText(r.error));
+      this.el.typed.classList.add('show');
+      return;
+    }
     if (r.error === 'not-allowed' || r.error === 'service-not-allowed') {
       this.setState('waiting');
       this.caption('Нет доступа к микрофону. Разрешите микрофон в настройках браузера или отвечайте текстом.');
@@ -229,7 +236,7 @@ export class VoiceGame {
     await this.replay();
     this._repeating = false;
     if (this._answer && this.alive) {
-      if (store.settings.autoMic && voice.canListen) this.startListening(); else this.setState('waiting');
+      if (store.settings.autoMic && voice.canListen && !isIOS) this.startListening(); else this.setState('waiting');
     }
   }
 
